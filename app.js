@@ -18,10 +18,7 @@ function icons(){document.querySelectorAll("[data-icon]").forEach(el=>{const nam
 function addDays(days,hours=0,minutes=0){
   const d=new Date(); d.setDate(d.getDate()+days); d.setHours(d.getHours()+hours,d.getMinutes()+minutes,0,0); return d.toISOString();
 }
-function isoAt(day,hour,minute=0){
-  const d=new Date(); d.setDate(d.getDate()+day); d.setHours(hour,minute,0,0); return d.toISOString();
-}
-function uid(prefix){return `${prefix}-${Math.random().toString(36).slice(2,8).toUpper}${Date.now().toString(36)}`}
+function uid(prefix){return `${prefix}-${Math.random().toString(36).slice(2,8).toUpperCase()}${Date.now().toString(36)}`}
 
 function seedState(){
   const members=[
@@ -46,16 +43,12 @@ function seedState(){
     ["React State Patterns","Technology","Advanced",60,5,"m1"]
   ].map((o,i)=>{
     const slotCount=i===11?1:3;
-    const slots=Array.from({length:slotCount},(_,j)=>({id:`sl-${i}-${j}`,start:i===11?addDays(1,j+8):addDays(i%5+1,j*5+9,0),sessionId:i===11?"blocked-slot":null}));
+    const slots=Array.from({length:slotCount},(_,j)=>({id:`sl-${i}-${j}`,start:addDays(i===11?9:i%5+1,j*5),sessionId:null}));
     return {id:`o${i+1}`,title:o[0],category:o[1],level:o[2],duration:o[3],cost:o[4],mentorId:o[5],slots,ratings:i===11?[]:[{value:[5,4,5,4,3][i%5]},{value:[4,5,4,5,4][i%5]}]};
   });
   offers[11].slots[0].sessionId="blocked-slot";
 
   const past=new Date();past.setHours(past.getHours()-3,0,0,0);
-  const future=new Date();future.setHours(future.getHours()+26,0,0,0);
-  offers[0].slots[0].start=past.toISOString();offers[0].slots[0].sessionId="demo-complete";
-  offers[5].slots[0].start=future.toISOString();offers[5].slots[0].sessionId="demo-complete";
-
   const ledgers=[];
   members.forEach(m=>ledgers.push({id:uid("tx"),memberId:m.id,type:"Starting credits",amount:10,date:new Date().toISOString(),sessionId:null,description:"Welcome credit"}));
   ledgers.push({id:uid("tx"),memberId:"m1",type:"Earning",amount:4,date:new Date(Date.now()-86400000).toISOString(),sessionId:"old-1",description:"Figma UX Essentials"});
@@ -88,7 +81,6 @@ function toast(message,type="success"){
 }
 function formatDate(value){return new Intl.DateTimeFormat("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value))}
 function formatShortDate(value){return new Intl.DateTimeFormat("en-IN",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(value))}
-function formatTime(value){return new Intl.DateTimeFormat("en-IN",{hour:"2-digit",minute:"2-digit"}).format(new Date(value))}
 
 function renderMember(){
   const m=member(state.currentMemberId);document.getElementById("memberSelect").innerHTML=state.members.map(x=>`<option value="${x.id}" ${x.id===m.id?"selected":""}>${x.name}</option>`).join("");
@@ -130,20 +122,21 @@ function renderSessions(){
     let actions="";
     if(s.status==="Booked")actions=`<button class="small-button danger" data-cancel="${s.id}">Cancel</button>`;
     if(s.status==="Completed"&&!s.rated)actions=`<button class="small-button" data-rate="${s.id}">Leave rating</button>`;
-    return `<article class="session-card"><div class="session-main"><span class="avatar">${mentor.initials}</span><div><strong>${escapeHtml(o.title)}</strong><small>with ${mentor.name}</small></div></div><div class="session-detail"><strong>${formatDate(s.start)}</strong>${o.duration} minutes · ${s.credits} credits</div><span class="status ${s.status}">${s.status}</span><div class="session-actions">${actions||s.rated?`<small>${s.rated?"Rated "+s.rating+"/5":""}</small>`:""}</div></article>`;
+    return `<article class="session-card"><div class="session-main"><span class="avatar">${mentor.initials}</span><div><strong>${escapeHtml(o.title)}</strong><small>with ${mentor.name}</small></div></div><div class="session-detail"><strong>${formatDate(s.start)}</strong>${o.duration} minutes · ${s.credits} credits</div><span class="status ${s.status}">${s.status}</span><div class="session-actions">${actions || (s.rated?`<small>Rated ${s.rating}/5</small>`:"")}</div></article>`;
   }).join(""):`<div class="empty-state"><div><span data-icon="calendar"></span><h3>No sessions here</h3><p>Browse the marketplace to book your next skill session.</p></div></div>`;
   icons();
 }
 
 function renderMentor(){
   const id=state.currentMemberId,offers=state.offers.filter(o=>o.mentorId===id),sessions=state.sessions.filter(s=>s.mentorId===id).sort((a,b)=>new Date(a.start)-new Date(b.start));
-  const completed=sessions.filter(s=>s.status==="Completed").length,earnings=state.ledgers.filter(l=>l.memberId===id&&l.type==="Earning").reduce((n,l)=>n+l.amount,0);
+  const completed=sessions.filter(s=>s.status==="Completed").length;
   document.getElementById("mentorStats").innerHTML=`<div class="mentor-stat"><small>Active offers</small><strong>${offers.length}</strong></div><div class="mentor-stat"><small>Total bookings</small><strong>${sessions.length}</strong></div><div class="mentor-stat"><small>Completed sessions</small><strong>${completed}</strong></div>`;
   document.getElementById("mentorBookingCount").textContent=`${sessions.length} booking${sessions.length===1?"":"s"}`;
   document.getElementById("mentorBookings").innerHTML=sessions.length?sessions.map(s=>{
     const o=offer(s.offerId),learner=member(s.learnerId);
     const canComplete=s.status==="Booked"&&new Date(s.start)<=new Date();
-    return `<div class="booking-row"><div><strong>${escapeHtml(o.title)}</strong><br><span>with ${learner.name}</span></div><span>${formatDate(s.start)}</span><span class="status ${s.status}">${s.status}</span><button class="small-button" data-complete="${s.id}" ${canComplete?"":"disabled"}>${canComplete?"Mark complete":"${s.status === 'Cancelled' ? 'Cancelled' : 'After start time'}"}</button></div>`;
+    const buttonText=canComplete?"Mark complete":(s.status==="Cancelled"?"Cancelled":"After start time");
+    return `<div class="booking-row"><div><strong>${escapeHtml(o.title)}</strong><br><span>with ${learner.name}</span></div><span>${formatDate(s.start)}</span><span class="status ${s.status}">${s.status}</span><button class="small-button" data-complete="${s.id}" ${canComplete?"":"disabled"}>${buttonText}</button></div>`;
   }).join(""):`<div class="empty-state"><p>You have no bookings yet.</p></div>`;
 }
 
@@ -222,7 +215,7 @@ function createOffer(form){
 
 function populateFilters(){
   const cat=document.getElementById("categoryFilter"),value=cat.value||"all";
-  cat.innerHTML=`<option value="all">All categories</option>`+ [...new Set(state.offers.map(o=>o.category))].sort().map(c=>`<option ${value===c?"selected":""}>${c}</option>`).join("");
+  cat.innerHTML=`<option value="all">All categories</option>`+ [...new Set(state.offers.map(o=>o.category))].sort().map(c=>`<option value="${c}" ${value===c?"selected":""}>${c}</option>`).join("");
   if(![...cat.options].some(o=>o.value===value))cat.value="all";
 }
 function closeModals(){document.querySelectorAll(".modal-backdrop").forEach(m=>m.classList.remove("open"))}
@@ -246,11 +239,14 @@ document.getElementById("searchInput").addEventListener("input",renderMarketplac
 document.getElementById("categoryFilter").addEventListener("change",renderMarketplace);
 document.getElementById("levelFilter").addEventListener("change",renderMarketplace);
 document.getElementById("sortSelect").addEventListener("change",renderMarketplace);
-document.getElementById("clearFilters").addEventListener("click",()=>{document.getElementById("searchInput").value="";document.getElementById("categoryFilter").value="all";document.getElementById("levelFilter").value="all";document.getElementById("sortSelect").value="rating";renderMarketplace});
+document.getElementById("clearFilters").addEventListener("click",()=>{document.getElementById("searchInput").value="";document.getElementById("categoryFilter").value="all";document.getElementById("levelFilter").value="all";document.getElementById("sortSelect").value="rating";renderMarketplace()});
 document.getElementById("openOfferModal").addEventListener("click",()=>document.getElementById("offerModal").classList.add("open"));
 document.querySelectorAll("[data-close-modal]").forEach(b=>b.addEventListener("click",closeModals));
 document.querySelectorAll(".modal-backdrop").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)closeModals()}));
-document.getElementById("offerForm").addEventListener("submit",e=>{e.preventEventDefault});
+document.getElementById("offerForm").addEventListener("submit",e=>{
+  e.preventDefault();const error=document.getElementById("offerError");error.textContent="";
+  const message=createOffer(e.currentTarget);if(message){error.textContent=message;toast(message,"error")}
+});
 
 document.addEventListener("click",e=>{
   const book=e.target.closest("[data-book]");if(book)openBookingModal(book.dataset.book);
@@ -263,13 +259,6 @@ document.addEventListener("click",e=>{
 
 document.getElementById("sessionTabs").addEventListener("click",e=>{const b=e.target.closest("[data-session-filter]");if(!b)return;sessionFilter=b.dataset.sessionFilter;document.querySelectorAll("[data-session-filter]").forEach(x=>x.classList.toggle("active",x===b));renderSessions()});
 document.getElementById("resetDemo").addEventListener("click",()=>{if(confirm("Reset all demo data?")){localStorage.removeItem(STORAGE_KEY);state=seedState();saveState();populateFilters();renderAll();switchView("marketplace");toast("Demo data restored.")}});
-document.getElementById("exportLedger").addEventListener("click",()=>{const id=state.currentMemberId,rows=state.ledgers.filter(l=>l.memberId===id);const csv=["Date,Type,Amount,Session,Description",...rows.map(l=>`"${l.date}","${l.type}",${l.amount},"${l.sessionId||""}","${(l.description||"").replace(/"/g,'""')}"`)].join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`skillswap-ledger-${member(id).name.replace(/\s/g,"-").toLower()} .csv`;a.click();URL.revokeObjectURL(a.href)});
-
-// Correct submit handler
-document.getElementById("offerForm").removeEventListener("submit",()=>{});
-document.getElementById("offerForm").addEventListener("submit",e=>{
-  e.preventDefault();const error=document.getElementById("offerError");error.textContent="";
-  const message=createOffer(e.currentTarget);if(message){error.textContent=message;toast(message,"error")}
-});
+document.getElementById("exportLedger").addEventListener("click",()=>{const id=state.currentMemberId,rows=state.ledgers.filter(l=>l.memberId===id);const csv=["Date,Type,Amount,Session,Description",...rows.map(l=>`"${l.date}","${l.type}",${l.amount},"${l.sessionId||""}","${(l.description||"").replace(/"/g,'""')}"`)].join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`skillswap-ledger-${member(id).name.replace(/\s/g,"-").toLowerCase()}.csv`;a.click();URL.revokeObjectURL(a.href)});
 
 populateFilters();icons();renderAll();
